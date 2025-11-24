@@ -1026,8 +1026,15 @@ class PDFCropTool:
         
         return cropped_images
     
-    def paginate_images(self, images, page_width, page_height, spacing, margin=20):
+    def paginate_images(self, images, page_width, page_height, spacing, margin=20, autoadapt: bool=False):
         """根据纸张尺寸和间距把多张图片分页（垂直堆叠）
+        Parameters:
+            images: list[PIL Image]，待分页的图片
+            page_width: int，纸张宽度（像素）
+            page_height: int，纸张高度（像素）
+            spacing: int，图片间距（像素）
+            margin: int, default=20，页边距（像素）
+            autoadapt: bool, default=False，是否自适应宽度缩放，
 
         返回一个 PIL Image 列表，每个元素是一页。
         """
@@ -1045,6 +1052,12 @@ class PDFCropTool:
         for img in images:
             # 如果图片宽度超出可用宽度，等比例缩放
             if img.width > avail_w:
+                scale = avail_w / img.width
+                new_w = int(img.width * scale)
+                new_h = int(img.height * scale)
+                img_to_place = img.resize((new_w, new_h), Image.LANCZOS)
+            elif autoadapt and img.width < avail_w:
+                # 自适应模式下，宽度小于可用宽度时放大
                 scale = avail_w / img.width
                 new_w = int(img.width * scale)
                 new_h = int(img.height * scale)
@@ -1119,7 +1132,7 @@ class PDFCropTool:
                 paper_dims = self.get_paper_size_pixels(paper_size, dpi=150)  # 预览用低分辨率
                 if paper_dims:
                     page_width, page_height = paper_dims
-                    preview_images = self.paginate_images(cropped_images, page_width, page_height, spacing, margin=20)
+                    preview_images = self.paginate_images(cropped_images, page_width, page_height, spacing, margin=20, autoadapt=True)
                 else:
                     preview_images = cropped_images
             
@@ -1271,7 +1284,7 @@ class PDFCropTool:
                         else:
                             prepared_images.append(img)
 
-                    pdf_pages = self.paginate_images(prepared_images, page_width, page_height, spacing, margin=20)
+                    pdf_pages = self.paginate_images(prepared_images, page_width, page_height, spacing, margin=20, autoadapt=True)
 
                     # 保存多页PDF
                     if len(pdf_pages) == 1:
